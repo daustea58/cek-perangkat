@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { handleReport, handleLocation, sanitizeReport, jsonResponse } from '../lib/report-store.mjs';
 
+// Meniru API @netlify/blobs v11: Store.set / get / list (ListResultBlob = { key, etag })
 function memStore() {
   const map = new Map();
+  let n = 0;
   return {
     map,
-    async put(key, value, opts) { map.set(key, { value, metadata: opts?.metadata }); },
+    async set(key, value, opts) { map.set(key, { value, metadata: opts?.metadata, etag: `e${++n}` }); },
     async get(key) { return map.has(key) ? map.get(key).value : null; },
     async list({ prefix = '' } = {}) {
       return {
         blobs: [...map.entries()]
           .filter(([k]) => k.startsWith(prefix))
-          .map(([k, v]) => ({ key: k, updatedAt: v.metadata?.receivedAt || null })),
+          .map(([k, v]) => ({ key: k, etag: v.etag })),
+        directories: [],
       };
     },
   };
@@ -59,16 +62,18 @@ test('POST terlalu besar ditolak 400', async () => {
   assert.equal(res.status, 400);
 });
 
-test('GET daftar laporan terurut terbaru', async () => {
+test('GET daftar laporan terurut terbaru (id berawalan timestamp)', async () => {
   const store = memStore();
-  await handleReport(new Request('http://localhost/api/report', { method: 'POST', body: JSON.stringify({ summary: { a: 1 } }) }), store);
-  await new Promise(r => setTimeout(r, 15));
-  await handleReport(new Request('http://localhost/api/report', { method: 'POST', body: JSON.stringify({ summary: { a: 2 } }) }), store);
+  const first = await (await handleReport(new Request('http://localhost/api/report', { method: 'POST', body: JSON.stringify({ summary: { a: 1 } }) }), store)).json();
+  await new Promise(r => setTimeout(r, 1050));
+  const second = await (await handleReport(new Request('http://localhost/api/report', { method: 'POST', body: JSON.stringify({ summary: { a: 2 } }) }), store)).json();
   const res = await handleReport(new Request('http://localhost/api/report'), store);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.count, 2);
-  assert.ok(body.reports[0].updatedAt >= body.reports[1].updatedAt);
+  assert.equal(body.reports[0].id, second.id);
+  assert.equal(body.reports[1].id, first.id);
+  assert.ok(body.reports[0].etag);
 });
 
 test('GET laporan by id, id ngawur ditolak', async () => {

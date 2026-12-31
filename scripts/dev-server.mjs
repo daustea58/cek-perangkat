@@ -22,14 +22,16 @@ const MIME = {
 
 // Store in-memory sederhana untuk dev
 const mem = new Map();
+let blobSeq = 0;
 const store = {
-  async put(key, value, opts) { mem.set(key, { value, metadata: opts?.metadata }); },
+  async set(key, value, opts) { mem.set(key, { value, metadata: opts?.metadata, etag: `dev-${++blobSeq}` }); },
   async get(key) { return mem.has(key) ? mem.get(key).value : null; },
   async list({ prefix = '' } = {}) {
     return {
       blobs: [...mem.entries()]
         .filter(([k]) => k.startsWith(prefix))
-        .map(([k, v]) => ({ key: k, updatedAt: v.metadata?.receivedAt || null })),
+        .map(([k, v]) => ({ key: k, etag: v.etag })),
+      directories: [],
     };
   },
 };
