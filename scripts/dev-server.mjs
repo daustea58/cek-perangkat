@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleReport, handleLocation } from '../lib/report-store.mjs';
+import { sendReportEmail } from '../lib/mailer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..', 'public');
@@ -39,7 +40,7 @@ const store = {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    if (url.pathname === '/api/report' || url.pathname === '/api/location') {
+    if (url.pathname === '/api/report' || url.pathname === '/api/location' || url.pathname === '/api/send-report') {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       const body = Buffer.concat(chunks);
@@ -48,9 +49,15 @@ const server = http.createServer(async (req, res) => {
         headers: { 'content-type': req.headers['content-type'] || 'application/json' },
         body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body.toString('utf8'),
       });
-      const response = url.pathname === '/api/report'
-        ? await handleReport(request, store)
-        : await handleLocation(request);
+      let response;
+      if (url.pathname === '/api/report') response = await handleReport(request, store);
+      else if (url.pathname === '/api/location') response = await handleLocation(request);
+      else {
+        let parsed;
+        try { parsed = JSON.parse(body.toString('utf8')); } catch { parsed = null; }
+        const result = await sendReportEmail(parsed, process.env);
+        response = new Response(JSON.stringify(result.body), { status: result.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+      }
       res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
       res.end(await response.text());
       return;

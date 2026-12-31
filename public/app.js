@@ -455,15 +455,31 @@
     const status = $('send-status');
     status.hidden = false;
     status.textContent = 'Mengirim laporan…';
+    const payload = getReport();
     try {
+      // 1) simpan ke Netlify Blobs
       const res = await fetch('/api/report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(getReport()),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      status.textContent = `Terkirim. ID laporan: ${data.id || '-'}`;
+      let msg = `Tersimpan. ID laporan: ${data.id || '-'}`;
+      // 2) kirim ke email admin (opsional, tergantung RESEND_API_KEY)
+      try {
+        const mail = await fetch('/api/send-report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, pageUrl: location.href }),
+        });
+        const mailData = await mail.json().catch(() => ({}));
+        if (mail.ok) msg += ` · Terkirim ke email admin.`;
+        else msg += ` · Email admin gagal: ${mailData.error || `HTTP ${mail.status}`}`;
+      } catch (e) {
+        msg += ` · Email admin gagal: ${e.message}`;
+      }
+      status.textContent = msg;
     } catch (err) {
       status.textContent = `Gagal mengirim: ${err.message || err}`;
     }

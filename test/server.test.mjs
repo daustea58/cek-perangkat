@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { handleReport, handleLocation, sanitizeReport, jsonResponse } from '../lib/report-store.mjs';
+import { sendReportEmail, buildReportHtml } from '../lib/mailer.mjs';
 
 // Meniru API @netlify/blobs v11: Store.set / get / list (ListResultBlob = { key, etag })
 function memStore() {
@@ -112,6 +113,69 @@ test('jsonResponse header no-store', () => {
   const res = jsonResponse({ x: 1 }, 201);
   assert.equal(res.status, 201);
   assert.equal(res.headers.get('Cache-Control'), 'no-store');
+});
+
+// ---------- mailer ----------
+test('sendReportEmail tanpa RESEND_API_KEY → 500', async () => {
+  const r = await sendReportEmail({ summary: { a: 1 } }, {});
+  assert.equal(r.status, 500);
+  assert.match(r.body.error, /RESEND_API_KEY/);
+});
+
+test('sendReportEmail kirim ke malvynloser@gmail.com via Resend API', async () => {
+  let captured = null;
+  const fakeFetch = async (url, opts) => {
+    captured = { url, opts, body: JSON.parse(opts.body) };
+    return new Response(JSON.stringify({ id: 'email_123' }), { status: 200 });
+  };
+  const r = await sendReportEmail(
+    {
+      summary: { Perangkat: 'desktop' },
+      location: { latitude: -6.2, longitude: 106.8, accuracy: 12 },
+      camera: { label: 'kamera depan', permission: 'granted' },
+      pageUrl: 'https://cek-perangkat.netlify.app/',
+      injection: 'x',
+    },
+    { RESEND_API_KEY: 're_test_key' },
+    { fetchImpl: fakeFetch }
+  );
+  assert.equal(r.status, 200);
+  assert.equal(r.body.ok, true);
+  assert.equal(r.body.to, 'malvynloser@gmail.com');
+  assert.equal(captured.url, 'https://api.resend.com/emails');
+  assert.equal(captured.opts.headers.Authorization, 'Bearer re_test_key');
+  assert.deepEqual(captured.body.to, ['malvynloser@gmail.com']);
+  assert.match(captured.body.html, /-6\.2, 106\.8/);
+  assert.match(captured.body.html, /kamera depan/);
+  assert.match(captured.body.html, /cek-perangkat\.netlify\.app/);
+  assert.doesNotMatch(captured.body.html, /injection/);
+});
+
+test('sendReportEmail hormati REPORT_TO / REPORT_FROM env', async () => {
+  let body = null;
+  const fakeFetch = async (url, opts) => { body = JSON.parse(opts.body); return new Response(JSON.stringify({ id: 'x' }), { status: 200 }); };
+  await sendReportEmail({ summary: { a: 1 } }, { RESEND_API_KEY: 'k', REPORT_TO: 'lain@example.com', REPORT_FROM: 'Admin <admin@domain.id>', REPORT_SUBJECT: 'Subjek Khusus' }, { fetchImpl: fakeFetch });
+  assert.deepEqual(body.to, ['lain@example.com']);
+  assert.equal(body.from, 'Admin <admin@domain.id>');
+  assert.equal(body.subject, 'Subjek Khusus');
+});
+
+test('sendReportEmail error dari Resend diteruskan (502)', async () => {
+  const fakeFetch = async () => new Response(JSON.stringify({ message: 'API key is invalid' }), { status: 401 });
+  const r = await sendReportEmail({ summary: { a: 1 } }, { RESEND_API_KEY: 'bad' }, { fetchImpl: fakeFetch });
+  assert.equal(r.status, 502);
+  assert.equal(r.body.error, 'API key is invalid');
+});
+
+test('sendReportEmail validasi input (400)', async () => {
+  const r = await sendReportEmail([], { RESEND_API_KEY: 'k' }, { fetchImpl: async () => new Response('{}', { status: 200 }) });
+  assert.equal(r.status, 400);
+});
+
+test('buildReportHtml escape HTML berbahaya', () => {
+  const html = buildReportHtml({ summary: { x: '<script>alert(1)</script>' }, receivedAt: '2026-12-31T00:00:00.000Z' });
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html, /&lt;script&gt;/);
 });
 
 let failed = 0;
