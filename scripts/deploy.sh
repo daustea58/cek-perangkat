@@ -20,4 +20,4 @@ echo ">> test fungsi…"
 npm test
 
 echo ">> deploy…"
-npx netlify deploy --dir=public --functions=netlify/functions --functions-bundle=esbuild "$@"
+npx netlify deploy --dir=public --functions=netlify/functions "$@"

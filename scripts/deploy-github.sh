@@ -66,5 +66,5 @@ if [ -n "$DO_DEPLOY" ]; then
     printf '{"siteId":"%s"}\n' "$NETLIFY_SITE_ID" > .netlify/state.json
   fi
   echo ">> deploy ke Netlify…"
-  npx netlify deploy --prod --dir=public --functions=netlify/functions --functions-bundle=esbuild
+  npx netlify deploy --prod --dir=public --functions=netlify/functions
 fi
