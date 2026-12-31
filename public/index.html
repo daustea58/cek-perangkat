@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cek Perangkat — pemeriksa spesifikasi browser</title>
+  <meta name="description" content="Lihat spesifikasi browser dan perangkat Anda: layar, CPU, memori, GPU, jaringan, bahasa.">
+  <meta name="theme-color" content="#0b1020">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Cpath d='M18 34h8v12h-8zm10-8h8v20h-8zm10-8h8v28h-8z' fill='%235eead4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <h1>Cek Perangkat</h1>
+      <p class="sub">Spesifikasi browser &amp; perangkat yang kamu pakai sekarang — dibaca langsung di browser, cocok buat diagnosa, QA, atau laporan bug.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card actions">
+      <h2>Deteksi sensor</h2>
+      <div class="btn-row">
+        <button id="btn-location" class="btn">
+          <span class="dot" id="dot-location"></span> Lokasi
+        </button>
+        <button id="btn-camera" class="btn">
+          <span class="dot" id="dot-camera"></span> Kamera
+        </button>
+        <button id="btn-mic" class="btn">
+          <span class="dot" id="dot-mic"></span> Mikrofon
+        </button>
+        <button id="btn-copy" class="btn btn-ghost">Salin laporan</button>
+        <button id="btn-json" class="btn btn-ghost">Unduh JSON</button>
+        <button id="btn-send" class="btn btn-ghost">Kirim laporan</button>
+      </div>
+      <p class="hint" id="send-status" hidden></p>
+      <p class="hint" id="detect-hint">Status sensor belum diminta. Browser akan menampilkan dialog izin saat tombol ditekan.</p>
+      <div class="preview" id="camera-preview-wrap" hidden>
+        <video id="camera-preview" playsinline muted autoplay></video>
+        <div class="preview-actions">
+          <button id="btn-snap" class="btn btn-small">Ambil foto</button>
+          <button id="btn-stop" class="btn btn-small btn-ghost">Matikan kamera</button>
+        </div>
+        <canvas id="snap-canvas" hidden></canvas>
+        <img id="snap-result" alt="Hasil jepretan kamera" hidden>
+      </div>
+    </section>
+
+    <section class="card" id="card-summary">
+      <h2>Ringkasan</h2>
+      <dl class="kv" id="list-summary"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Layar &amp; tampilan</h2>
+      <dl class="kv" id="list-screen"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Perangkat &amp; sistem</h2>
+      <dl class="kv" id="list-device"></dl>
+    </section>
+
+    <section class="card">
+      <h2>CPU &amp; memori</h2>
+      <dl class="kv" id="list-cpu"></dl>
+    </section>
+
+    <section class="card">
+      <h2>GPU &amp; media</h2>
+      <dl class="kv" id="list-gpu"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Jaringan</h2>
+      <dl class="kv" id="list-network"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Sensors &amp; izin</h2>
+      <dl class="kv" id="list-sensors"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Browser &amp; bahasa</h2>
+      <dl class="kv" id="list-browser"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Data tersimpan</h2>
+      <div class="btn-row">
+        <button id="btn-clear" class="btn btn-ghost">Hapus data tersimpan</button>
+      </div>
+      <dl class="kv" id="list-storage"></dl>
+    </section>
+
+    <section class="card raw">
+      <h2>Laporan mentah (JSON)</h2>
+      <pre id="raw-json"></pre>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Semua pembacaan berjalan lokal di browser Anda. Data hanya dikirim bila Anda menekan kirim.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
